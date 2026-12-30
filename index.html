@@ -1445,11 +1445,13 @@
         });
       }
       // Las marcas vienen ordenadas por fecha: cada semana (lunes a domingo) lleva su franja.
-      var fila = 5, semana = 0, lunesAnterior = null, n = 0;
+      var fila = 5, semana, lunesAnterior = null, n = 0;
       filas.forEach(function (f) {
         var lunes = f[0].getTime() - ((f[0].getUTCDay() + 6) % 7) * 86400000;
         if (lunes !== lunesAnterior) {
-          lunesAnterior = lunes; semana++; n = 0;
+          lunesAnterior = lunes; n = 0;
+          // El número sale del calendario, aunque una semana anterior no tenga marcas.
+          semana = Math.floor((f[0].getUTCDate() - 1 + (new Date(Date.UTC(f[0].getUTCFullYear(), f[0].getUTCMonth(), 1)).getUTCDay() + 6) % 7) / 7) + 1;
           h.mergeCells(fila, 1, fila, columnas.length);
           var x = h.getCell(fila, 1);
           x.value = 'Semana ' + semana + ' · ' + limites(lunes);
