@@ -133,7 +133,10 @@
   .item:first-child { border-top: 0; }
   .item.cabeza { background: #f8fafc; font-size: 12px; font-weight: 600; color: var(--texto-2); text-transform: uppercase; letter-spacing: .4px; padding: 10px 14px; }
   .g-hoy { grid-template-columns: 2fr 1.2fr 1.2fr .8fr; }
-  .g-per { grid-template-columns: 2fr 1fr 1fr auto; }
+  .g-per { grid-template-columns: minmax(280px, 2fr) minmax(110px, .8fr) minmax(160px, 1fr) minmax(250px, auto); }
+  .g-per > div:nth-child(2), .g-per > div:nth-child(3) { display:flex; align-items:center; justify-content:center; text-align:center; min-width:0; }
+  .g-per.cabeza > div:nth-child(2), .g-per.cabeza > div:nth-child(3) { justify-content:center; }
+  .g-per .acciones { min-width:250px; }
   .g-rep { grid-template-columns: 2fr repeat(5, .8fr); }
   .persona { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--pri-claro); color: var(--pri-osc); display: grid; place-items: center; font-size: 13px; font-weight: 700; flex: none; }
@@ -748,12 +751,12 @@
           <div><h3>Resumen por trabajador</h3><div class="sub">El archivo de Excel incluye también cada marca.</div></div>
         </div>
         <div class="rejilla form-rep">
-          <div class="campo" style="margin:0"><label for="rMes">Mes</label><input id="rMes" type="month" onchange="verReporte()"></div>
+          <div class="campo" style="margin:0"><label for="rMes">Mes</label><input id="rMes" type="month" onchange="limpiarReporte()"></div>
           <button class="boton sec" id="btnVer" style="width:auto" onclick="verReporte()"><svg><use href="#i-actualizar"/></svg>Ver</button>
           <button class="boton" id="btnExcel" style="width:auto" onclick="descargar()" disabled><svg><use href="#i-bajar"/></svg>Excel</button>
         </div>
         <div class="kpis oculto" id="kRep"></div>
-        <div class="lista" id="lReporte"><div class="vacio-lista">Elige un mes para ver el reporte.</div></div>
+        <div class="lista" id="lReporte"><div class="vacio-lista">Elige un mes y presiona Ver para consultar el reporte.</div></div>
       </div>
     </section>
   </main>
@@ -1123,7 +1126,6 @@
     aviso('msgAdmin', '');
     $('aTitulo').textContent = { pHoy: 'Asistencia de hoy', pPersonal: 'Personal', pReporte: 'Reporte del mes', pConfig: 'Ajustes' }[btn.getAttribute('data-p')];
     window.scrollTo(0, 0);
-    if (btn.getAttribute('data-p') === 'pReporte' && !REPORTE) verReporte();
   }
 
   function cargarAdmin(mensaje) {
@@ -1336,11 +1338,7 @@
     var v = $('rMes').value; // AAAA-MM
     if (!v) { aviso('msgAdmin', 'Elige un mes.', 'mal'); return; }
     var mes = v.slice(5, 7) + '/' + v.slice(0, 4);
-    var b = $('btnVer');
-    if (b.disabled) return;
     servidor('adminReporte', [CLAVE, mes], function (r) {
-      b.disabled = false;
-      b.textContent = 'Ver';
       if (!r.ok) { aviso('msgAdmin', r.mensaje, 'mal'); return; }
       REPORTE = r;
       $('btnExcel').disabled = !r.resumen.length;
@@ -1358,7 +1356,14 @@
       $('lReporte').innerHTML = r.resumen.length
         ? '<div class="item cabeza g-rep"><div>Trabajador</div><div>Días</div><div>Tardanzas</div><div>Min. tarde</div><div>Salió antes</div><div>Sin salida</div></div>' + filas
         : '<div class="vacio-lista">No hay datos de ese mes.</div>';
-    }, ocupar(b), 'msgAdmin');
+    }, ocupar($('btnVer')), 'msgAdmin');
+  }
+
+  function limpiarReporte() {
+    REPORTE = null;
+    $('btnExcel').disabled = true;
+    $('lReporte').innerHTML = '<div class="vacio-lista">Presiona Ver para consultar el mes seleccionado.</div>';
+    $('kRep').classList.add('oculto');
   }
 
    /* Descarga un archivo Excel (.xls) con diseño institucional */
