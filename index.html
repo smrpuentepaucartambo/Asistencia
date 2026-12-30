@@ -3,6 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
+<title>Asistencia · Puente Paucartambo</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#082f47">
 <style>
@@ -538,7 +539,7 @@
 <!-- ===================== TRABAJADOR ===================== -->
 <div id="vTrabajador" class="tr">
   <header class="tr-cab"><div>
-    <div class="tr-marca"><div class="logo"><svg><use href="#i-cruz"/></svg></div><span class="nombre-posta"><?= posta ?></span></div>
+    <div class="tr-marca"><div class="logo"><svg><use href="#i-cruz"/></svg></div><span class="nombre-posta">Puente Paucartambo</span></div>
     <div class="tr-quien">
       <div class="avatar" id="tAvatar"></div>
       <div style="min-width:0"><div class="saludo" id="saludo">Hola,</div><div class="nombre" id="nombre"></div></div>
@@ -596,7 +597,7 @@
   <header class="li-top">
     <div class="li-marca">
       <div class="li-logo"><svg><use href="#i-cruz"/></svg></div>
-      <div><b class="nombre-posta"><?= posta ?></b><small>Control de asistencia</small></div>
+      <div><b class="nombre-posta">Puente Paucartambo</b><small>Control de asistencia</small></div>
     </div>
   </header>
 
@@ -652,7 +653,7 @@
 <!-- ===================== PANEL ===================== -->
 <div id="vAdmin" class="panel oculto">
   <aside class="ad-lado">
-    <div class="ad-marca"><div class="logo"><svg><use href="#i-cruz"/></svg></div><div><b class="nombre-posta"><?= posta ?></b><small>Control de asistencia</small></div></div>
+    <div class="ad-marca"><div class="logo"><svg><use href="#i-cruz"/></svg></div><div><b class="nombre-posta">Puente Paucartambo</b><small>Control de asistencia</small></div></div>
     <nav class="ad-nav">
       <button class="tab activa" data-p="pHoy" onclick="pestana(this)"><svg><use href="#i-hoy"/></svg>Hoy</button>
       <button class="tab" data-p="pPersonal" onclick="pestana(this)"><svg><use href="#i-gente"/></svg>Personal</button>
@@ -748,15 +749,15 @@
     <section id="pReporte" class="oculto">
       <div class="tarjeta">
         <div class="encab">
-          <div><h3>Resumen por trabajador</h3><div class="sub">El archivo de Excel incluye también cada marca.</div></div>
+          <div><h3>Resumen por trabajador</h3><div class="sub">El Excel trae el detalle de cada marca de la semana.</div></div>
         </div>
         <div class="rejilla form-rep">
-          <div class="campo" style="margin:0"><label for="rMes">Mes</label><input id="rMes" type="month" onchange="limpiarReporte()"></div>
+          <div class="campo" style="margin:0"><label for="rSemana">Un día de la semana</label><input id="rSemana" type="date" onchange="limpiarReporte()"></div>
           <button class="boton sec" id="btnVer" style="width:auto" onclick="verReporte()"><svg><use href="#i-actualizar"/></svg>Ver</button>
           <button class="boton" id="btnExcel" style="width:auto" onclick="descargar()" disabled><svg><use href="#i-bajar"/></svg>Excel</button>
         </div>
         <div class="kpis oculto" id="kRep"></div>
-        <div class="lista" id="lReporte"><div class="vacio-lista">Elige un mes y presiona Ver para consultar el reporte.</div></div>
+        <div class="lista" id="lReporte"><div class="vacio-lista">Presiona Ver para consultar la semana.</div></div>
       </div>
     </section>
   </main>
@@ -1124,13 +1125,16 @@
     });
     $(btn.getAttribute('data-p')).classList.remove('oculto');
     aviso('msgAdmin', '');
-    $('aTitulo').textContent = { pHoy: 'Asistencia de hoy', pPersonal: 'Personal', pReporte: 'Reporte del mes', pConfig: 'Ajustes' }[btn.getAttribute('data-p')];
+    $('aTitulo').textContent = { pHoy: 'Asistencia de hoy', pPersonal: 'Personal', pReporte: 'Reporte semanal', pConfig: 'Ajustes' }[btn.getAttribute('data-p')];
     window.scrollTo(0, 0);
   }
 
   function cargarAdmin(mensaje) {
     servidor('adminDatos', [CLAVE], function (r) {
-      if (!r.ok) { salirAdmin(); return; }
+      if (!r.ok) {
+        if (/Clave|intentos/.test(r.mensaje)) salirAdmin(); else aviso('msgAdmin', r.mensaje, 'mal');
+        return;
+      }
       pintarAdmin(r);
       if (mensaje) aviso('msgAdmin', mensaje, 'bien');
     }, mensaje ? null : ocupar($('btnActualizar')), 'msgAdmin');
@@ -1168,7 +1172,7 @@
       ? '<div class="estado-ubi" style="background:var(--verde-claro)"><div class="ico" style="background:#fff;color:var(--verde)">' + ico('ok') + '</div><div><b>Ubicación guardada</b><div style="font-size:13px" class="texto-2">' + c.lat + ', ' + c.lng + ' · radio ' + c.radio + ' m · <a target="_blank" href="https://www.google.com/maps?q=' + c.lat + ',' + c.lng + '">Ver en el mapa</a></div></div></div>'
       : '<div class="estado-ubi" style="background:var(--rojo-claro)"><div class="ico" style="background:#fff;color:var(--rojo)">' + ico('alerta') + '</div><div><b>Sin ubicación</b><div style="font-size:13px" class="texto-2">Nadie puede marcar hasta que la guardes.</div></div></div>';
 
-    if (!$('rMes').value) { var m = r.mes.split('/'); $('rMes').value = m[1] + '-' + m[0]; }
+    if (!$('rSemana').value) $('rSemana').value = f[2] + '-' + f[1] + '-' + f[0];
   }
 
   /* Pestaña Hoy: indicadores, gráficos y lista con filtro */
@@ -1335,9 +1339,9 @@
     }, ocupar($('btnCoord')), 'msgAdmin');
   }
   function verReporte() {
-    var v = $('rMes').value; // AAAA-MM
-    if (!v) { aviso('msgAdmin', 'Elige un mes.', 'mal'); return; }
-    var mes = v.slice(5, 7) + '/' + v.slice(0, 4);
+    var v = $('rSemana').value; // AAAA-MM-DD
+    if (!v) { aviso('msgAdmin', 'Elige un día.', 'mal'); return; }
+    var mes = v.split('-').reverse().join('/'); // dd/MM/aaaa
     servidor('adminReporte', [CLAVE, mes], function (r) {
       if (!r.ok) { aviso('msgAdmin', r.mensaje, 'mal'); return; }
       REPORTE = r;
@@ -1355,88 +1359,125 @@
       }).join('');
       $('lReporte').innerHTML = r.resumen.length
         ? '<div class="item cabeza g-rep"><div>Trabajador</div><div>Días</div><div>Tardanzas</div><div>Min. tarde</div><div>Salió antes</div><div>Sin salida</div></div>' + filas
-        : '<div class="vacio-lista">No hay datos de ese mes.</div>';
+        : '<div class="vacio-lista">No hay datos de esa semana.</div>';
     }, ocupar($('btnVer')), 'msgAdmin');
   }
 
   function limpiarReporte() {
     REPORTE = null;
     $('btnExcel').disabled = true;
-    $('lReporte').innerHTML = '<div class="vacio-lista">Presiona Ver para consultar el mes seleccionado.</div>';
+    $('lReporte').innerHTML = '<div class="vacio-lista">Presiona Ver para consultar la semana elegida.</div>';
     $('kRep').classList.add('oculto');
   }
 
-   /* Descarga un archivo Excel (.xls) con diseño institucional */
+  /* Descarga el reporte en Excel (.xlsx): solo el detalle de la semana */
+  var EXCELJS = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
   function descargar() {
     if (!REPORTE) return;
-    var posta = DATOS && DATOS.config && DATOS.config.nombre ? DATOS.config.nombre : 'Puente Paucartambo';
-    var fechaGen = new Date().toLocaleDateString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric' });
-    function e(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+    var b = $('btnExcel');
+    ocupado(b, true, 'Creando…');
+    function fallo() { ocupado(b, false); aviso('msgAdmin', 'No se pudo crear el Excel. Revisa tu internet y vuelve a intentar.', 'mal'); }
+    function crear() {
+      var posta = (DATOS && DATOS.config.nombre) || 'Puente Paucartambo';
+      var nombre = 'Asistencia_' + posta + '_' + REPORTE.mes.replace(/\//g, '-');
+      armarLibro(window.ExcelJS, REPORTE, posta).xlsx.writeBuffer().then(function (datos) {
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([datos], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+        a.download = nombre.replace(/[\\\/:*?"<>|\s]+/g, '_') + '.xlsx';
+        document.body.appendChild(a); a.click(); a.remove();
+        ocupado(b, false);
+      }).catch(fallo);
+    }
+    if (window.ExcelJS) { crear(); return; }
+    var s = document.createElement('script'); // se carga solo la primera vez que se descarga
+    s.src = EXCELJS;
+    s.onload = crear;
+    s.onerror = function () { s.remove(); fallo(); };
+    document.head.appendChild(s);
+  }
 
-    var filasRes = REPORTE.resumen.map(function (x, i) {
-      var bg = i % 2 === 1 ? 'background:#F8FAFC;' : 'background:#FFFFFF;';
-      var cTarde = x.tardanzas > 0 ? 'background:#FEF3C7;color:#92400E;font-weight:bold;' : '';
-      var cAntes = x.antes > 0 ? 'background:#FEE2E2;color:#991B1B;font-weight:bold;' : '';
-      return '<tr style="' + bg + '">' +
-        '<td style="mso-number-format:\'\\@\';text-align:center;">' + e(x.dni) + '</td>' +
-        '<td><b>' + e(x.nombre) + '</b></td>' +
-        '<td style="text-align:center;">' + x.dias + '</td>' +
-        '<td style="text-align:center;' + cTarde + '">' + x.tardanzas + '</td>' +
-        '<td style="text-align:center;">' + x.minTarde + ' min</td>' +
-        '<td style="text-align:center;' + cAntes + '">' + x.antes + '</td>' +
-        '<td style="text-align:center;">' + x.sinSalida + '</td>' +
-      '</tr>';
-    }).join('');
+  function armarLibro(ExcelJS, rep, posta) {
+    var MARINO = 'FF082F47', TURQUESA = 'FF0B7F8B', CEBRA = 'FFEAFAFD', LINEA = 'FFCFDBE2'; // colores del sistema
+    var libro = new ExcelJS.Workbook();
 
-    var filasDet = REPORTE.detalle.map(function (f, i) {
-      var bg = i % 2 === 1 ? 'background:#F8FAFC;' : 'background:#FFFFFF;';
-      var esTarde = String(f[4] || '').indexOf('Tarde') === 0;
-      var esAntes = String(f[7] || '').indexOf('Salió antes') === 0;
-      var cLleg = esTarde ? 'background:#FEF3C7;color:#92400E;font-weight:bold;' : (f[4] ? 'background:#DCFCE7;color:#166534;' : '');
-      var cObs = esAntes ? 'background:#FEE2E2;color:#991B1B;font-weight:bold;' : '';
-      return '<tr style="' + bg + '">' +
-        '<td style="mso-number-format:\'\\@\';text-align:center;">' + e(f[0]) + '</td>' +
-        '<td style="mso-number-format:\'\\@\';text-align:center;">' + e(f[1]) + '</td>' +
-        '<td>' + e(f[2]) + '</td>' +
-        '<td style="mso-number-format:\'\\@\';text-align:center;">' + e(f[3]) + '</td>' +
-        '<td style="text-align:center;' + cLleg + '">' + e(f[4]) + '</td>' +
-        '<td style="mso-number-format:\'\\@\';text-align:center;">' + e(f[5]) + '</td>' +
-        '<td style="text-align:center;">' + e(f[6]) + '</td>' +
-        '<td style="' + cObs + '">' + e(f[7]) + '</td>' +
-        '<td style="mso-number-format:\'\\@\';text-align:center;">' + e(f[8]) + '</td>' +
-      '</tr>';
-    }).join('');
+    // Las horas y fechas van como números de Excel, para poder sumarlas y filtrarlas.
+    function hora(t) { var p = /^(\d+):(\d+)/.exec(t || ''); return p ? (Number(p[1]) * 60 + Number(p[2])) / 1440 : null; }
+    function trabajado(t) { var p = /^(\d+) h (\d+) min/.exec(t || ''); return p ? (Number(p[1]) * 60 + Number(p[2])) / 1440 : null; }
+    function fecha(t) { var p = t.split('/'); return new Date(Date.UTC(Number(p[2]), Number(p[1]) - 1, Number(p[0]))); }
+    function minutosDe(t, inicio) { var p = String(t || '').match(/\((\d+) min\)/); return p && t.indexOf(inicio) === 0 ? Number(p[1]) : null; }
 
-    var html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org">' +
-      '<head><meta charset="utf-8"><style>' +
-      'body { font-family: Calibri, Arial, sans-serif; font-size: 11pt; color: #1E293B; }' +
-      'table { border-collapse: collapse; width: 100%; margin-bottom: 24px; }' +
-      'th, td { border: 1px solid #CBD5E1; padding: 7px 10px; vertical-align: middle; }' +
-      'th { background: #0F4C81; color: #FFFFFF; font-weight: bold; text-align: center; font-size: 10.5pt; }' +
-      '.titulo { font-size: 16pt; font-weight: bold; color: #0F4C81; border: none; padding: 4px 0; }' +
-      '.subtitulo { font-size: 11pt; color: #475569; border: none; padding: 2px 0 12px 0; }' +
-      '.seccion { font-size: 12pt; font-weight: bold; color: #0F4C81; background: #E0F2FE; border: 1px solid #BAE6FD; padding: 6px 10px; }' +
-      '</style></head><body>' +
-      '<table>' +
-        '<tr><td colspan="9" class="titulo">REPORTE MENSUAL DE ASISTENCIA · PUESTO DE SALUD ' + e(posta).toUpperCase() + '</td></tr>' +
-        '<tr><td colspan="9" class="subtitulo"><b>Periodo:</b> ' + e(REPORTE.mes) + ' &nbsp;|&nbsp; <b>Emitido el:</b> ' + fechaGen + '</td></tr>' +
-      '</table>' +
-      '<table>' +
-        '<tr><td colspan="7" class="seccion">1. RESUMEN CONSOLIDADO POR TRABAJADOR</td></tr>' +
-        '<tr><th>DNI</th><th>Apellidos y Nombres</th><th>Días asistidos</th><th>Tardanzas</th><th>Min. tardanza</th><th>Salidas antes</th><th>Sin marcar salida</th></tr>' +
-        filasRes +
-      '</table>' +
-      '<table>' +
-        '<tr><td colspan="9" class="seccion">2. REGISTRO DETALLADO DE MARCAS DIARIAS</td></tr>' +
-        '<tr><th>Fecha</th><th>DNI</th><th>Apellidos y Nombres</th><th>Hora Entrada</th><th>Estado Llegada</th><th>Hora Salida</th><th>Horas Trabajadas</th><th>Observación</th><th>Turno Asignado</th></tr>' +
-        filasDet +
-      '</table></body></html>';
+    function crearHoja(titulo, columnas, filas) {
+      var h = libro.addWorksheet(titulo, {
+        views: [{ state: 'frozen', ySplit: 4, showGridLines: false }],
+        pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '4:4',
+          horizontalCentered: true, margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.6, header: 0.2, footer: 0.3 } },
+        headerFooter: { oddFooter: '&L&8Emitido el &D&R&8Página &P de &N' }
+      });
+      h.columns = columnas.map(function (c) { return { width: c.ancho }; });
+      h.getCell('A1').value = 'Reporte de asistencia · ' + posta;
+      h.getCell('A1').font = { name: 'Calibri', size: 16, bold: true, color: { argb: MARINO } };
+      h.getCell('A2').value = 'Semana del ' + rep.mes;
+      h.getCell('A2').font = { name: 'Calibri', size: 11, color: { argb: 'FF475569' } };
+      h.getRow(1).height = 24;
 
-    var blob = new Blob(['\ufeff' + html], { type: 'application/vnd.ms-excel;charset=utf-8' });
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'Asistencia_' + posta.replace(/\s+/g, '_') + '_' + REPORTE.mes.replace('/', '-') + '.xls';
-    document.body.appendChild(a); a.click(); a.remove();
+      var cab = h.getRow(4);
+      cab.height = 30;
+      columnas.forEach(function (c, i) {
+        var x = cab.getCell(i + 1);
+        x.value = c.titulo;
+        x.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+        x.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: TURQUESA } };
+        x.alignment = { vertical: 'middle', horizontal: c.izq ? 'left' : 'center', wrapText: true };
+      });
+
+      function pintar(fila, valores, estilo) {
+        var r = h.getRow(fila);
+        r.height = 19;
+        columnas.forEach(function (c, i) {
+          var x = r.getCell(i + 1);
+          x.value = valores[i];
+          x.font = { name: 'Calibri', size: 11, bold: false };
+          x.alignment = { vertical: 'middle', horizontal: c.izq ? 'left' : 'center' };
+          x.border = estilo.borde;
+          if (c.formato) x.numFmt = c.formato;
+          if (estilo.fondo) x.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: estilo.fondo } };
+          if (c.alerta && valores[i] > 0) x.font = { name: 'Calibri', size: 11, bold: true, color: { argb: c.alerta } };
+        });
+      }
+      filas.forEach(function (f, i) {
+        pintar(5 + i, f, { borde: { bottom: { style: 'thin', color: { argb: LINEA } } }, fondo: i % 2 ? CEBRA : null });
+      });
+      var fin = 4 + filas.length;
+      h.autoFilter = { from: { row: 4, column: 1 }, to: { row: fin, column: columnas.length } };
+    }
+
+    var AMBAR = 'FF92400E', ROJO = 'FF991B1B';
+    var porNombre = function (a, b) { return a.localeCompare(b, 'es'); };
+
+    // La columna Nota solo aparece si alguien escribió algo a mano en la hoja.
+    function nota(f) { return /^Salió antes \(/.test(f[7] || '') ? '' : (f[7] || ''); }
+    var cols = [
+      { titulo: 'Fecha', ancho: 13, formato: 'dd/mm/yyyy' },
+      { titulo: 'Trabajador', ancho: 38, izq: true },
+      { titulo: 'DNI', ancho: 12 },
+      { titulo: 'Turno', ancho: 16 },
+      { titulo: 'Entrada', ancho: 10, formato: 'hh:mm' },
+      { titulo: 'Salida', ancho: 10, formato: 'hh:mm' },
+      { titulo: 'Horas trabajadas', ancho: 12, formato: '[h]:mm' },
+      { titulo: 'Minutos de tardanza', ancho: 13, alerta: AMBAR },
+      { titulo: 'Minutos de salida antes', ancho: 13, alerta: ROJO }
+    ];
+    var hayNotas = rep.detalle.some(nota);
+    if (hayNotas) cols.push({ titulo: 'Nota', ancho: 30, izq: true });
+
+    crearHoja('Detalle', cols, rep.detalle.slice().sort(function (a, b) {
+      return (fecha(a[0]) - fecha(b[0])) || porNombre(a[2], b[2]);
+    }).map(function (f) {
+      var fila = [fecha(f[0]), f[2], f[1], f[8] || '', hora(f[3]), hora(f[5]), trabajado(f[6]), minutosDe(f[4], 'Tarde'), minutosDe(f[7], 'Salió antes')];
+      if (hayNotas) fila.push(nota(f));
+      return fila;
+    }));
+    return libro;
   }
 
   /* ---------- Inicio ---------- */
@@ -1449,7 +1490,12 @@
     } catch (e) {}
     servidor('estado', [DNI, TOKEN], function (r) {
       if (!DNI || $('btnMarcar').dataset.html) return;
-      if (r.ok) mostrar(r); else salirTrabajador();
+      if (r.ok) mostrar(r);
+      else if (r.registrar) salirTrabajador();
+      else {
+        if (!$('cargando').classList.contains('oculto')) { ver('registro'); aviso('msgReg', r.mensaje, 'mal'); }
+        else aviso('msg', r.mensaje, 'mal');
+      }
     }, null, REGISTRADO ? 'msg' : 'msgReg');
   } else {
     ver('registro');
