@@ -749,14 +749,15 @@
     <section id="pReporte" class="oculto">
       <div class="tarjeta">
         <div class="encab">
-          <div><h3>Resumen por trabajador</h3><div class="sub">Semana actual, de lunes a domingo. El Excel trae cada marca.</div></div>
+          <div><h3>Resumen por trabajador</h3><div class="sub">El Excel trae cada marca, separada por semanas.</div></div>
         </div>
-        <div style="display:flex;gap:12px;justify-content:flex-end;margin-bottom:14px">
+        <div class="rejilla form-rep">
+          <div class="campo" style="margin:0"><label for="rMes">Mes</label><input id="rMes" type="month" onchange="limpiarReporte()"></div>
           <button class="boton sec" id="btnVer" style="width:auto" onclick="verReporte()"><svg><use href="#i-actualizar"/></svg>Ver</button>
           <button class="boton" id="btnExcel" style="width:auto" onclick="descargar()" disabled><svg><use href="#i-bajar"/></svg>Excel</button>
         </div>
         <div class="kpis oculto" id="kRep"></div>
-        <div class="lista" id="lReporte"><div class="vacio-lista">Presiona Ver para consultar esta semana.</div></div>
+        <div class="lista" id="lReporte"><div class="vacio-lista">Elige un mes y presiona Ver.</div></div>
       </div>
     </section>
   </main>
@@ -1124,7 +1125,7 @@
     });
     $(btn.getAttribute('data-p')).classList.remove('oculto');
     aviso('msgAdmin', '');
-    $('aTitulo').textContent = { pHoy: 'Asistencia de hoy', pPersonal: 'Personal', pReporte: 'Reporte semanal', pConfig: 'Ajustes' }[btn.getAttribute('data-p')];
+    $('aTitulo').textContent = { pHoy: 'Asistencia de hoy', pPersonal: 'Personal', pReporte: 'Reporte del mes', pConfig: 'Ajustes' }[btn.getAttribute('data-p')];
     window.scrollTo(0, 0);
   }
 
@@ -1159,6 +1160,7 @@
 
     pintarHoy();
     $('hoyHorario').textContent = 'Tolerancia ' + c.tolerancia + ' min';
+    if (!$('rMes').value) { var m = r.mes.split('/'); $('rMes').value = m[1] + '-' + m[0]; }
 
     pintarPersonal();
 
@@ -1337,7 +1339,9 @@
     }, ocupar($('btnCoord')), 'msgAdmin');
   }
   function verReporte() {
-    var mes = DATOS.fecha; // la semana de hoy (dd/MM/aaaa)
+    var v = $('rMes').value; // AAAA-MM
+    if (!v) { aviso('msgAdmin', 'Elige un mes.', 'mal'); return; }
+    var mes = v.slice(5, 7) + '/' + v.slice(0, 4);
     servidor('adminReporte', [CLAVE, mes], function (r) {
       if (!r.ok) { aviso('msgAdmin', r.mensaje, 'mal'); return; }
       REPORTE = r;
@@ -1355,11 +1359,18 @@
       }).join('');
       $('lReporte').innerHTML = r.resumen.length
         ? '<div class="item cabeza g-rep"><div>Trabajador</div><div>Días</div><div>Tardanzas</div><div>Min. tarde</div><div>Salió antes</div><div>Sin salida</div></div>' + filas
-        : '<div class="vacio-lista">Todavía no hay marcas esta semana.</div>';
+        : '<div class="vacio-lista">No hay datos de ese mes.</div>';
     }, ocupar($('btnVer')), 'msgAdmin');
   }
 
-  /* Descarga el reporte en Excel (.xlsx): solo el detalle de la semana */
+  function limpiarReporte() {
+    REPORTE = null;
+    $('btnExcel').disabled = true;
+    $('lReporte').innerHTML = '<div class="vacio-lista">Presiona Ver para consultar el mes elegido.</div>';
+    $('kRep').classList.add('oculto');
+  }
+
+  /* Descarga el reporte en Excel (.xlsx): el detalle del mes, separado por semanas */
   var EXCELJS = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
   function descargar() {
     if (!REPORTE) return;
@@ -1405,7 +1416,7 @@
       h.columns = columnas.map(function (c) { return { width: c.ancho }; });
       h.getCell('A1').value = 'Reporte de asistencia · ' + posta;
       h.getCell('A1').font = { name: 'Calibri', size: 16, bold: true, color: { argb: MARINO } };
-      h.getCell('A2').value = 'Semana del ' + rep.mes;
+      h.getCell('A2').value = 'Mes ' + rep.mes;
       h.getCell('A2').font = { name: 'Calibri', size: 11, color: { argb: 'FF475569' } };
       h.getRow(1).height = 24;
 
@@ -1433,11 +1444,32 @@
           if (c.alerta && valores[i] > 0) x.font = { name: 'Calibri', size: 11, bold: true, color: { argb: c.alerta } };
         });
       }
-      filas.forEach(function (f, i) {
-        pintar(5 + i, f, { borde: { bottom: { style: 'thin', color: { argb: LINEA } } }, fondo: i % 2 ? CEBRA : null });
+      // Las marcas vienen ordenadas por fecha: cada semana (lunes a domingo) lleva su franja.
+      var fila = 5, semana = 0, lunesAnterior = null, n = 0;
+      filas.forEach(function (f) {
+        var lunes = f[0].getTime() - ((f[0].getUTCDay() + 6) % 7) * 86400000;
+        if (lunes !== lunesAnterior) {
+          lunesAnterior = lunes; semana++; n = 0;
+          h.mergeCells(fila, 1, fila, columnas.length);
+          var x = h.getCell(fila, 1);
+          x.value = 'Semana ' + semana + ' · ' + limites(lunes);
+          x.font = { name: 'Calibri', size: 11, bold: true, color: { argb: MARINO } };
+          x.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD5F3F7' } };
+          x.alignment = { vertical: 'middle', indent: 1 };
+          h.getRow(fila).height = 22;
+          fila++;
+        }
+        pintar(fila++, f, { borde: { bottom: { style: 'thin', color: { argb: LINEA } } }, fondo: n++ % 2 ? CEBRA : null });
       });
-      var fin = 4 + filas.length;
-      h.autoFilter = { from: { row: 4, column: 1 }, to: { row: fin, column: columnas.length } };
+    }
+
+    // "del 01/12 al 06/12": la semana, recortada a los días del mes.
+    function limites(lunes) {
+      var p = rep.mes.split('/'), mes = Number(p[0]) - 1, anio = Number(p[1]);
+      var ini = new Date(Math.max(lunes, Date.UTC(anio, mes, 1)));
+      var fin = new Date(Math.min(lunes + 6 * 86400000, Date.UTC(anio, mes + 1, 0)));
+      function corta(f) { return ('0' + f.getUTCDate()).slice(-2) + '/' + p[0]; }
+      return 'del ' + corta(ini) + ' al ' + corta(fin);
     }
 
     var AMBAR = 'FF92400E', ROJO = 'FF991B1B';
