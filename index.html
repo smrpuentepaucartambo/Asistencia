@@ -1332,12 +1332,15 @@
       respuesta(r);
     }, ocupar($('btnCoord')), 'msgAdmin');
   }
-
   function verReporte() {
     var v = $('rMes').value; // AAAA-MM
     if (!v) { aviso('msgAdmin', 'Elige un mes.', 'mal'); return; }
     var mes = v.slice(5, 7) + '/' + v.slice(0, 4);
+    var b = $('btnVer');
+    if (b.disabled) return;
     servidor('adminReporte', [CLAVE, mes], function (r) {
+      b.disabled = false;
+      b.textContent = 'Ver';
       if (!r.ok) { aviso('msgAdmin', r.mensaje, 'mal'); return; }
       REPORTE = r;
       $('btnExcel').disabled = !r.resumen.length;
@@ -1355,30 +1358,79 @@
       $('lReporte').innerHTML = r.resumen.length
         ? '<div class="item cabeza g-rep"><div>Trabajador</div><div>Días</div><div>Tardanzas</div><div>Min. tarde</div><div>Salió antes</div><div>Sin salida</div></div>' + filas
         : '<div class="vacio-lista">No hay datos de ese mes.</div>';
-    }, ocupar($('btnVer')), 'msgAdmin');
+    }, ocupar(b), 'msgAdmin');
   }
 
-  /* Descarga un archivo que se abre en Excel (resumen + detalle) */
+   /* Descarga un archivo Excel (.xls) con diseño institucional */
   function descargar() {
     if (!REPORTE) return;
-    function celda(t) { return '"' + String(t == null ? '' : t).replace(/"/g, '""') + '"'; }
-    function texto(t) { return '="' + String(t == null ? '' : t).replace(/"/g, '') + '"'; }
-    var L = [];
-    L.push(celda('Reporte de asistencia ' + REPORTE.mes + ' - ' + (DATOS ? DATOS.config.nombre : '')));
-    L.push('');
-    L.push(['DNI', 'Nombre', 'Días asistidos', 'Tardanzas', 'Minutos de tardanza', 'Salidas antes', 'Días sin marcar salida'].map(celda).join(';'));
-    REPORTE.resumen.forEach(function (x) {
-      L.push([texto(x.dni), celda(x.nombre), x.dias, x.tardanzas, x.minTarde, x.antes, x.sinSalida].join(';'));
-    });
-    L.push('');
-    L.push(['Fecha', 'DNI', 'Nombre', 'Entrada', 'Llegada', 'Salida', 'Horas', 'Observación', 'Turno'].map(celda).join(';'));
-    REPORTE.detalle.forEach(function (f) {
-      L.push([texto(f[0]), texto(f[1]), celda(f[2]), texto(f[3]), celda(f[4]), texto(f[5]), celda(f[6]), celda(f[7]), celda(f[8])].join(';'));
-    });
-    var blob = new Blob(['\ufeff' + L.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    var posta = DATOS && DATOS.config && DATOS.config.nombre ? DATOS.config.nombre : 'Puente Paucartambo';
+    var fechaGen = new Date().toLocaleDateString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    function e(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+    var filasRes = REPORTE.resumen.map(function (x, i) {
+      var bg = i % 2 === 1 ? 'background:#F8FAFC;' : 'background:#FFFFFF;';
+      var cTarde = x.tardanzas > 0 ? 'background:#FEF3C7;color:#92400E;font-weight:bold;' : '';
+      var cAntes = x.antes > 0 ? 'background:#FEE2E2;color:#991B1B;font-weight:bold;' : '';
+      return '<tr style="' + bg + '">' +
+        '<td style="mso-number-format:\'\\@\';text-align:center;">' + e(x.dni) + '</td>' +
+        '<td><b>' + e(x.nombre) + '</b></td>' +
+        '<td style="text-align:center;">' + x.dias + '</td>' +
+        '<td style="text-align:center;' + cTarde + '">' + x.tardanzas + '</td>' +
+        '<td style="text-align:center;">' + x.minTarde + ' min</td>' +
+        '<td style="text-align:center;' + cAntes + '">' + x.antes + '</td>' +
+        '<td style="text-align:center;">' + x.sinSalida + '</td>' +
+      '</tr>';
+    }).join('');
+
+    var filasDet = REPORTE.detalle.map(function (f, i) {
+      var bg = i % 2 === 1 ? 'background:#F8FAFC;' : 'background:#FFFFFF;';
+      var esTarde = String(f[4] || '').indexOf('Tarde') === 0;
+      var esAntes = String(f[7] || '').indexOf('Salió antes') === 0;
+      var cLleg = esTarde ? 'background:#FEF3C7;color:#92400E;font-weight:bold;' : (f[4] ? 'background:#DCFCE7;color:#166534;' : '');
+      var cObs = esAntes ? 'background:#FEE2E2;color:#991B1B;font-weight:bold;' : '';
+      return '<tr style="' + bg + '">' +
+        '<td style="mso-number-format:\'\\@\';text-align:center;">' + e(f[0]) + '</td>' +
+        '<td style="mso-number-format:\'\\@\';text-align:center;">' + e(f[1]) + '</td>' +
+        '<td>' + e(f[2]) + '</td>' +
+        '<td style="mso-number-format:\'\\@\';text-align:center;">' + e(f[3]) + '</td>' +
+        '<td style="text-align:center;' + cLleg + '">' + e(f[4]) + '</td>' +
+        '<td style="mso-number-format:\'\\@\';text-align:center;">' + e(f[5]) + '</td>' +
+        '<td style="text-align:center;">' + e(f[6]) + '</td>' +
+        '<td style="' + cObs + '">' + e(f[7]) + '</td>' +
+        '<td style="mso-number-format:\'\\@\';text-align:center;">' + e(f[8]) + '</td>' +
+      '</tr>';
+    }).join('');
+
+    var html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://w3.org">' +
+      '<head><meta charset="utf-8"><style>' +
+      'body { font-family: Calibri, Arial, sans-serif; font-size: 11pt; color: #1E293B; }' +
+      'table { border-collapse: collapse; width: 100%; margin-bottom: 24px; }' +
+      'th, td { border: 1px solid #CBD5E1; padding: 7px 10px; vertical-align: middle; }' +
+      'th { background: #0F4C81; color: #FFFFFF; font-weight: bold; text-align: center; font-size: 10.5pt; }' +
+      '.titulo { font-size: 16pt; font-weight: bold; color: #0F4C81; border: none; padding: 4px 0; }' +
+      '.subtitulo { font-size: 11pt; color: #475569; border: none; padding: 2px 0 12px 0; }' +
+      '.seccion { font-size: 12pt; font-weight: bold; color: #0F4C81; background: #E0F2FE; border: 1px solid #BAE6FD; padding: 6px 10px; }' +
+      '</style></head><body>' +
+      '<table>' +
+        '<tr><td colspan="9" class="titulo">REPORTE MENSUAL DE ASISTENCIA · PUESTO DE SALUD ' + e(posta).toUpperCase() + '</td></tr>' +
+        '<tr><td colspan="9" class="subtitulo"><b>Periodo:</b> ' + e(REPORTE.mes) + ' &nbsp;|&nbsp; <b>Emitido el:</b> ' + fechaGen + '</td></tr>' +
+      '</table>' +
+      '<table>' +
+        '<tr><td colspan="7" class="seccion">1. RESUMEN CONSOLIDADO POR TRABAJADOR</td></tr>' +
+        '<tr><th>DNI</th><th>Apellidos y Nombres</th><th>Días asistidos</th><th>Tardanzas</th><th>Min. tardanza</th><th>Salidas antes</th><th>Sin marcar salida</th></tr>' +
+        filasRes +
+      '</table>' +
+      '<table>' +
+        '<tr><td colspan="9" class="seccion">2. REGISTRO DETALLADO DE MARCAS DIARIAS</td></tr>' +
+        '<tr><th>Fecha</th><th>DNI</th><th>Apellidos y Nombres</th><th>Hora Entrada</th><th>Estado Llegada</th><th>Hora Salida</th><th>Horas Trabajadas</th><th>Observación</th><th>Turno Asignado</th></tr>' +
+        filasDet +
+      '</table></body></html>';
+
+    var blob = new Blob(['\ufeff' + html], { type: 'application/vnd.ms-excel;charset=utf-8' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'Asistencia ' + REPORTE.mes.replace('/', '-') + '.csv';
+    a.download = 'Asistencia_' + posta.replace(/\s+/g, '_') + '_' + REPORTE.mes.replace('/', '-') + '.xls';
     document.body.appendChild(a); a.click(); a.remove();
   }
 
