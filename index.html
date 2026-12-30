@@ -749,15 +749,14 @@
     <section id="pReporte" class="oculto">
       <div class="tarjeta">
         <div class="encab">
-          <div><h3>Resumen por trabajador</h3><div class="sub">El Excel trae el detalle de cada marca de la semana.</div></div>
+          <div><h3>Resumen por trabajador</h3><div class="sub">Semana actual, de lunes a domingo. El Excel trae cada marca.</div></div>
         </div>
-        <div class="rejilla form-rep">
-          <div class="campo" style="margin:0"><label for="rSemana">Un día de la semana</label><input id="rSemana" type="date" onchange="limpiarReporte()"></div>
+        <div style="display:flex;gap:12px;justify-content:flex-end;margin-bottom:14px">
           <button class="boton sec" id="btnVer" style="width:auto" onclick="verReporte()"><svg><use href="#i-actualizar"/></svg>Ver</button>
           <button class="boton" id="btnExcel" style="width:auto" onclick="descargar()" disabled><svg><use href="#i-bajar"/></svg>Excel</button>
         </div>
         <div class="kpis oculto" id="kRep"></div>
-        <div class="lista" id="lReporte"><div class="vacio-lista">Presiona Ver para consultar la semana.</div></div>
+        <div class="lista" id="lReporte"><div class="vacio-lista">Presiona Ver para consultar esta semana.</div></div>
       </div>
     </section>
   </main>
@@ -1172,7 +1171,6 @@
       ? '<div class="estado-ubi" style="background:var(--verde-claro)"><div class="ico" style="background:#fff;color:var(--verde)">' + ico('ok') + '</div><div><b>Ubicación guardada</b><div style="font-size:13px" class="texto-2">' + c.lat + ', ' + c.lng + ' · radio ' + c.radio + ' m · <a target="_blank" href="https://www.google.com/maps?q=' + c.lat + ',' + c.lng + '">Ver en el mapa</a></div></div></div>'
       : '<div class="estado-ubi" style="background:var(--rojo-claro)"><div class="ico" style="background:#fff;color:var(--rojo)">' + ico('alerta') + '</div><div><b>Sin ubicación</b><div style="font-size:13px" class="texto-2">Nadie puede marcar hasta que la guardes.</div></div></div>';
 
-    if (!$('rSemana').value) $('rSemana').value = f[2] + '-' + f[1] + '-' + f[0];
   }
 
   /* Pestaña Hoy: indicadores, gráficos y lista con filtro */
@@ -1339,9 +1337,7 @@
     }, ocupar($('btnCoord')), 'msgAdmin');
   }
   function verReporte() {
-    var v = $('rSemana').value; // AAAA-MM-DD
-    if (!v) { aviso('msgAdmin', 'Elige un día.', 'mal'); return; }
-    var mes = v.split('-').reverse().join('/'); // dd/MM/aaaa
+    var mes = DATOS.fecha; // la semana de hoy (dd/MM/aaaa)
     servidor('adminReporte', [CLAVE, mes], function (r) {
       if (!r.ok) { aviso('msgAdmin', r.mensaje, 'mal'); return; }
       REPORTE = r;
@@ -1359,15 +1355,8 @@
       }).join('');
       $('lReporte').innerHTML = r.resumen.length
         ? '<div class="item cabeza g-rep"><div>Trabajador</div><div>Días</div><div>Tardanzas</div><div>Min. tarde</div><div>Salió antes</div><div>Sin salida</div></div>' + filas
-        : '<div class="vacio-lista">No hay datos de esa semana.</div>';
+        : '<div class="vacio-lista">Todavía no hay marcas esta semana.</div>';
     }, ocupar($('btnVer')), 'msgAdmin');
-  }
-
-  function limpiarReporte() {
-    REPORTE = null;
-    $('btnExcel').disabled = true;
-    $('lReporte').innerHTML = '<div class="vacio-lista">Presiona Ver para consultar la semana elegida.</div>';
-    $('kRep').classList.add('oculto');
   }
 
   /* Descarga el reporte en Excel (.xlsx): solo el detalle de la semana */
