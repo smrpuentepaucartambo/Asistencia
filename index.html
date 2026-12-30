@@ -801,16 +801,22 @@
     }
   }
 
+var URL_API = 'https://google.com';
+
   function servidor(fn, args, listo, btn, donde) {
-    google.script.run
-      .withFailureHandler(function () {
+    fetch(URL_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ fn: fn, args: args })
+    })
+      .then(function (res) { return res.json(); })
+      .then(function (r) { if (btn) ocupado(btn, false); listo(r); })
+      .catch(function () {
         if (btn) ocupado(btn, false);
         if (!$('vTrabajador').classList.contains('oculto') && !$('cargando').classList.contains('oculto')) ver('registro');
         aviso(donde || 'msg', 'No hay conexión. Revisa tu internet y vuelve a intentar.', 'mal');
-      })
-      .withSuccessHandler(function (r) { if (btn) ocupado(btn, false); listo(r); })[fn].apply(null, args);
+      });
   }
-
   function vista(id) {
     ['vTrabajador', 'vLogin', 'vAdmin'].forEach(function (x) { $(x).classList.toggle('oculto', x !== id); });
     window.scrollTo(0, 0);
