@@ -138,7 +138,7 @@
   .g-per > div:nth-child(2), .g-per > div:nth-child(3) { display:flex; align-items:center; justify-content:center; text-align:center; min-width:0; }
   .g-per.cabeza > div:nth-child(2), .g-per.cabeza > div:nth-child(3) { justify-content:center; }
   .g-per .acciones { min-width:250px; }
-  .g-rep { grid-template-columns: 2fr repeat(5, .8fr); }
+  .g-rep { grid-template-columns: 2fr repeat(5, .8fr) 100px; }
   .persona { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--pri-claro); color: var(--pri-osc); display: grid; place-items: center; font-size: 13px; font-weight: 700; flex: none; }
   .persona .n { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1355,12 +1355,32 @@
           celda('Tardanzas', x.tardanzas ? '<span class="chip c-ambar">' + x.tardanzas + '</span>' : '0') +
           celda('Min. tarde', x.minTarde) +
           celda('Salió antes', x.antes ? '<span class="chip c-rojo">' + x.antes + '</span>' : '0') +
-          celda('Sin salida', x.sinSalida) + '</div>';
+          celda('Sin salida', x.sinSalida) +
+          '<div class="acciones"><button class="boton sec chico peligro" onclick="borrarMarcas(\'' + esc(x.dni) + '\', this)">' + ico('borrar') + 'Borrar</button></div></div>';
       }).join('');
       $('lReporte').innerHTML = r.resumen.length
-        ? '<div class="item cabeza g-rep"><div>Trabajador</div><div>Días</div><div>Tardanzas</div><div>Min. tarde</div><div>Salió antes</div><div>Sin salida</div></div>' + filas
+        ? '<div class="item cabeza g-rep"><div>Trabajador</div><div>Días</div><div>Tardanzas</div><div>Min. tarde</div><div>Salió antes</div><div>Sin salida</div><div></div></div>' + filas
         : '<div class="vacio-lista">No hay datos de ese mes.</div>';
     }, ocupar($('btnVer')), 'msgAdmin');
+  }
+
+  var porBorrar = '';
+  function borrarMarcas(dni, b) {
+    if (!REPORTE) return;
+    var mes = REPORTE.mes;
+    if (porBorrar !== dni) {
+      porBorrar = dni;
+      var antes = b.innerHTML;
+      b.innerHTML = ico('alerta') + '¿Seguro?';
+      aviso('msgAdmin', 'Toca otra vez para borrar todas las marcas de ' + nombreDe(dni) + ' en ' + mes + '. No se puede deshacer desde el panel.', 'info');
+      setTimeout(function () { if (porBorrar === dni) { porBorrar = ''; b.innerHTML = antes; aviso('msgAdmin', ''); } }, 5000);
+      return;
+    }
+    porBorrar = '';
+    servidor('adminBorrarMarcas', [CLAVE, dni, mes], function (r) {
+      respuesta(r);
+      if (r.ok) { limpiarReporte(); verReporte(); }
+    }, ocupar(b), 'msgAdmin');
   }
 
   function limpiarReporte() {
